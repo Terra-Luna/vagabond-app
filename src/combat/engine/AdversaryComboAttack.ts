@@ -349,7 +349,13 @@ export class AdversaryComboAttack extends Attack {
       )
     }
     for (const [targetId, damage] of damageByTarget)
-      await this.breakFocusIfHit(getTargetActor(targetId), damage)
+      await this.breakFocusIfHit(
+        getTargetActor(targetId),
+        damage,
+        sub.defenseArmorBonuses[targetId] === undefined
+          ? sub.saveResults[targetId]
+          : undefined,
+      )
 
     await this.applyStatusEffectsForSub(
       sub,

@@ -9,6 +9,7 @@ import { LightSourceUtil } from "../../util/LightSourceUtil"
 import { getCanvasToken, getTargetActor, getTargetIds } from "../../util/model-util"
 import { sendVagabondChatCard } from "../../view/chat/ChatCardSerializer"
 import { DamageRoll } from "./roll/DamageRoll"
+import type { SkillCheckResult } from "./roll/SkillCheck"
 import { applyActiveEffectCopy, isActiveEffectFx, isLightFx, parseLightFx } from "./util/active-effect-fx"
 import type { AttackSnapshot } from "./util/attack-serializer"
 import { isImmuneToBurning } from "./util/burning-mitigation"
@@ -23,7 +24,7 @@ export type {
 } from "./util/damage-mitigation"
 export { damageOverrideKey } from "./util/damage-mitigation"
 
-const FOCUS_DAMAGE_LIMIT = 5
+const FOCUS_SAVE_FAILURE_MARGIN = 5
 
 export interface AppliedFx {
   effect: string
@@ -301,9 +302,25 @@ export abstract class Attack<TActor extends Actor = Actor> {
     })
   }
 
-  /** Damage of FOCUS_DAMAGE_LIMIT or more from one attack breaks the target's Focus. */
-  protected async breakFocusIfHit(targetActor: any, damage: number) {
-    if (!targetActor || damage < FOCUS_DAMAGE_LIMIT) return
+  protected getFocusSaveResult(_targetId: string): SkillCheckResult | undefined {
+    return undefined
+  }
+
+  /** Damage breaks Focus only when the associated save failed by at least five. */
+  protected async breakFocusIfHit(
+    targetActor: any,
+    damage: number,
+    save: SkillCheckResult | undefined,
+  ) {
+    if (
+      !targetActor ||
+      !(damage > 0) ||
+      !save ||
+      save.isManual ||
+      save.outcome !== appLang.RollResult.failure ||
+      !(save.difficulty - save.total >= FOCUS_SAVE_FAILURE_MARGIN)
+    )
+      return
     const isHero = targetActor.type === "hero"
     const isFocusing =
       (targetActor.system as ActorDataModel<BaseActorSchema>).statuses.toggles
@@ -355,7 +372,11 @@ export abstract class Attack<TActor extends Actor = Actor> {
       const deathRequirements =
         targetActor?.system?.modifiers?.damage?.in?.deathRequirements
 
-      await this.breakFocusIfHit(targetActor, adjDamage)
+      await this.breakFocusIfHit(
+        targetActor,
+        adjDamage,
+        this.getFocusSaveResult(targetId),
+      )
 
       const hp = this.getHP(targetActor?.system)
       const newHp = hp - adjDamage

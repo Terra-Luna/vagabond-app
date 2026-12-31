@@ -15,8 +15,9 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "^(?!/systems/vagabond-app)": "http://localhost:30000/",
         "/socket.io": {
-          target: "ws://localhost:30000",
+          target: "http://localhost:30000",
           ws: true,
+          rewriteWsOrigin: true,
           changeOrigin: true,
           secure: false,
         },

@@ -185,6 +185,14 @@ export class AdversaryAttack extends Attack {
     return this.defenseArmorBonuses[targetId] ?? 0
   }
 
+  protected override getFocusSaveResult(
+    targetId: string,
+  ): SkillCheckResult | undefined {
+    return this.defenseArmorBonuses[targetId] === undefined
+      ? this.saveResults[targetId]
+      : undefined
+  }
+
   protected override shouldApplyDamageToTarget(targetId: string): boolean {
     return (
       super.shouldApplyDamageToTarget(targetId) &&
